@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Universal Master WiFi</string>
+    <string name="app_subtitle">All Router Manager</string>
+    <string name="nav_dashboard">Home</string>
+    <string name="nav_discovery">Discovery</string>
+    <string name="nav_devices">Devices</string>
+    <string name="nav_diagnostics">Diagnostics</string>
+    <string name="nav_security">Security</string>
+    <string name="unavailable">Unavailable</string>
+    <string name="permission_location_rationale">Location permission is required by Android 10–15 to read your connected Wi-Fi network name (SSID) and BSSID. The app never collects or shares your physical location.</string>
+    <string name="confirm_router_change_title">Confirm Router Configuration Change</string>
+    <string name="confirm_router_change_body">This will send an authenticated configuration request to your router and attempt to verify the updated setting. Continue?</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_refresh">Refresh</string>
+</resources>

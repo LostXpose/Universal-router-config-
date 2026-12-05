@@ -1,0 +1,6 @@
+{
+  "name": "Universal Master WiFi",
+  "description": "Local network discovery, diagnostics, router management adapters, connected device visibility, mesh monitoring, and Keystore-backed security center for Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
