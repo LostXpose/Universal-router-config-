@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,7 +48,8 @@ fun RouterDetailsScreen(
     onBack: () -> Unit,
     onOpenWifi: () -> Unit,
     onOpenAdvanced: () -> Unit,
-    onOpenSecurity: () -> Unit
+    onOpenSecurity: () -> Unit,
+    onOpenAdminPortal: (String?) -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -159,18 +161,29 @@ fun RouterDetailsScreen(
                 }
 
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(onClick = onOpenWifi, modifier = Modifier.weight(1f)) {
-                            Text("Wi-Fi Config")
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { onOpenAdminPortal(router?.managementUrl ?: router?.gatewayIp) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("router_details_open_admin_portal")
+                        ) {
+                            Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null)
+                            Text("  Open Router Web Admin Panel")
                         }
-                        OutlinedButton(onClick = onOpenAdvanced, modifier = Modifier.weight(1f)) {
-                            Text("Advanced")
-                        }
-                        OutlinedButton(onClick = onOpenSecurity, modifier = Modifier.weight(1f)) {
-                            Text("Auth Vault")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(onClick = onOpenWifi, modifier = Modifier.weight(1f)) {
+                                Text("Wi-Fi Config")
+                            }
+                            OutlinedButton(onClick = onOpenAdvanced, modifier = Modifier.weight(1f)) {
+                                Text("Advanced")
+                            }
+                            OutlinedButton(onClick = onOpenSecurity, modifier = Modifier.weight(1f)) {
+                                Text("Auth Vault")
+                            }
                         }
                     }
                 }

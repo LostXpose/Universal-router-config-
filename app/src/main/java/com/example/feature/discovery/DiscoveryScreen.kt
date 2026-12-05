@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -51,7 +52,8 @@ fun DiscoveryScreen(
     adapters: List<AdapterDescriptor>,
     onStartScan: () -> Unit,
     onCancelScan: () -> Unit,
-    onOpenRouterDetails: () -> Unit
+    onOpenRouterDetails: () -> Unit,
+    onOpenAdminPortal: (String?) -> Unit = {}
 ) {
     ResponsiveContentContainer(modifier = Modifier.fillMaxSize()) { _ ->
         LazyColumn(
@@ -195,6 +197,28 @@ fun DiscoveryScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Button(
+                                        onClick = { onOpenAdminPortal(router.managementUrl ?: router.gatewayIp) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("discovery_open_admin_portal")
+                                    ) {
+                                        Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.size(6.dp))
+                                        Text("Open Admin Panel")
+                                    }
+                                    OutlinedButton(
+                                        onClick = onOpenRouterDetails,
+                                        modifier = Modifier.weight(0.8f)
+                                    ) {
+                                        Text("Adapter Info")
+                                    }
                                 }
                             }
                         }

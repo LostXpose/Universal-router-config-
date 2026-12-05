@@ -1,5 +1,6 @@
 package com.example.navigation
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,7 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -37,11 +41,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.feature.adminportal.RouterAdminPortalScreen
 import com.example.feature.advanced.AdvancedSettingsScreen
 import com.example.feature.dashboard.DashboardScreen
 import com.example.feature.devices.ConnectedDevicesScreen
@@ -74,12 +79,65 @@ private val topLevelItems = listOf(
     TopLevelNavItem("Security", SecurityCenterRoute, Icons.Rounded.Security, Icons.Outlined.Security, "nav_security")
 )
 
+private enum class LaunchStage {
+    SPLASH,
+    ONBOARDING,
+    MAIN
+}
+
 @Composable
 fun UniversalMasterWifiRoot(
     mainViewModel: MainViewModel = hiltViewModel(),
     routerViewModel: RouterManagementViewModel = hiltViewModel(),
     diagnosticsViewModel: DiagnosticsViewModel = hiltViewModel(),
-    startDestination: Any = SplashRoute
+    startDestination: Any = DashboardRoute
+) {
+    val preferences by mainViewModel.preferences.collectAsStateWithLifecycle()
+    var launchStage by rememberSaveable { mutableStateOf(LaunchStage.SPLASH) }
+
+    Crossfade(targetState = launchStage, label = "launch_stage") { stage ->
+        when (stage) {
+            LaunchStage.SPLASH -> {
+                SplashScreen(
+                    onboardingCompleted = preferences.onboardingCompleted,
+                    onNavigateNext = { goToOnboarding ->
+                        launchStage = if (goToOnboarding) LaunchStage.ONBOARDING else LaunchStage.MAIN
+                    }
+                )
+            }
+            LaunchStage.ONBOARDING -> {
+                OnboardingScreen(
+                    hasLocationPermission = mainViewModel.hasWifiPermission(),
+                    onPermissionResult = { mainViewModel.refreshNetworkAndDiscover() },
+                    onContinue = {
+                        mainViewModel.completeOnboarding()
+                        launchStage = LaunchStage.MAIN
+                    }
+                )
+            }
+            LaunchStage.MAIN -> {
+                MainNavShell(
+                    mainViewModel = mainViewModel,
+                    routerViewModel = routerViewModel,
+                    diagnosticsViewModel = diagnosticsViewModel,
+                    startDestination = startDestination,
+                    onReplayOnboarding = {
+                        mainViewModel.resetOnboarding()
+                        launchStage = LaunchStage.ONBOARDING
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainNavShell(
+    mainViewModel: MainViewModel,
+    routerViewModel: RouterManagementViewModel,
+    diagnosticsViewModel: DiagnosticsViewModel,
+    startDestination: Any,
+    onReplayOnboarding: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -115,11 +173,12 @@ fun UniversalMasterWifiRoot(
             DiagnosticsRoute::class,
             SecurityCenterRoute::class
         ).any { dest.hasRoute(it) }
-    } ?: false
+    } ?: true
 
     fun navigateTopLevel(route: Any) {
+        if (currentDest?.hasRoute(route::class) == true) return
         navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
+            popUpTo<DashboardRoute> {
                 saveState = true
             }
             launchSingleTop = true
@@ -185,28 +244,6 @@ fun UniversalMasterWifiRoot(
                     startDestination = startDestination,
                     modifier = Modifier.weight(1f)
                 ) {
-                    composable<SplashRoute> {
-                        SplashScreen(
-                            onboardingCompleted = preferences.onboardingCompleted,
-                            onNavigateNext = { goToOnboarding ->
-                                navController.navigate(if (goToOnboarding) OnboardingRoute else DashboardRoute) {
-                                    popUpTo<SplashRoute> { inclusive = true }
-                                }
-                            }
-                        )
-                    }
-                    composable<OnboardingRoute> {
-                        OnboardingScreen(
-                            hasLocationPermission = mainViewModel.hasWifiPermission(),
-                            onPermissionResult = { mainViewModel.refreshNetworkAndDiscover() },
-                            onContinue = {
-                                mainViewModel.completeOnboarding()
-                                navController.navigate(DashboardRoute) {
-                                    popUpTo<OnboardingRoute> { inclusive = true }
-                                }
-                            }
-                        )
-                    }
                     composable<DashboardRoute> {
                         DashboardScreen(
                             snapshot = snapshot,
@@ -223,7 +260,11 @@ fun UniversalMasterWifiRoot(
                             onOpenMeshManagement = { navController.navigate(MeshManagementRoute) },
                             onOpenSecurityCenter = { navigateTopLevel(SecurityCenterRoute) },
                             onOpenDiagnostics = { navigateTopLevel(DiagnosticsRoute) },
-                            onOpenAppSettings = { navController.navigate(AppSettingsRoute) }
+                            onOpenAppSettings = { navController.navigate(AppSettingsRoute) },
+                            onOpenAdminPortal = {
+                                val target = activeRouter?.managementUrl ?: snapshot.gatewayIp
+                                navController.navigate(RouterAdminPortalRoute(initialUrl = target))
+                            }
                         )
                     }
                     composable<DiscoveryRoute> {
@@ -233,7 +274,10 @@ fun UniversalMasterWifiRoot(
                             adapters = mainViewModel.allAdapters,
                             onStartScan = { mainViewModel.refreshNetworkAndDiscover() },
                             onCancelScan = { mainViewModel.cancelDiscovery() },
-                            onOpenRouterDetails = { navController.navigate(RouterDetailsRoute) }
+                            onOpenRouterDetails = { navController.navigate(RouterDetailsRoute) },
+                            onOpenAdminPortal = { target ->
+                                navController.navigate(RouterAdminPortalRoute(initialUrl = target ?: snapshot.gatewayIp))
+                            }
                         )
                     }
                     composable<RouterDetailsRoute> {
@@ -243,7 +287,10 @@ fun UniversalMasterWifiRoot(
                             onBack = { navController.popBackStack() },
                             onOpenWifi = { navController.navigate(WifiManagementRoute) },
                             onOpenAdvanced = { navController.navigate(AdvancedSettingsRoute) },
-                            onOpenSecurity = { navigateTopLevel(SecurityCenterRoute) }
+                            onOpenSecurity = { navigateTopLevel(SecurityCenterRoute) },
+                            onOpenAdminPortal = { target ->
+                                navController.navigate(RouterAdminPortalRoute(initialUrl = target ?: snapshot.gatewayIp))
+                            }
                         )
                     }
                     composable<WifiManagementRoute> {
@@ -257,7 +304,10 @@ fun UniversalMasterWifiRoot(
                             onApplyWifiUpdate = { req ->
                                 routerViewModel.updateWifiSettings(activeRouter, req, userConfirmed = true)
                             },
-                            onOpenSecurityCenter = { navigateTopLevel(SecurityCenterRoute) }
+                            onOpenSecurityCenter = { navigateTopLevel(SecurityCenterRoute) },
+                            onOpenAdminPortal = { target ->
+                                navController.navigate(RouterAdminPortalRoute(initialUrl = target ?: snapshot.gatewayIp))
+                            }
                         )
                     }
                     composable<AdvancedSettingsRoute> {
@@ -273,6 +323,9 @@ fun UniversalMasterWifiRoot(
                             },
                             onRebootRouter = {
                                 routerViewModel.rebootRouter(activeRouter, userConfirmed = true)
+                            },
+                            onOpenAdminPortal = { target ->
+                                navController.navigate(RouterAdminPortalRoute(initialUrl = target ?: snapshot.gatewayIp))
                             }
                         )
                     }
@@ -312,7 +365,20 @@ fun UniversalMasterWifiRoot(
                                 routerViewModel.authenticateRouter(activeRouter, gw, user, pass, port)
                             },
                             onLockSession = { routerViewModel.lockSession() },
-                            onClearCredentials = { routerViewModel.clearCredentials() }
+                            onClearCredentials = { routerViewModel.clearCredentials() },
+                            onSavePortalCredentials = { gw, user, pass, port ->
+                                routerViewModel.savePortalCredentials(
+                                    router = activeRouter,
+                                    gatewayIp = gw,
+                                    username = user,
+                                    password = pass,
+                                    port = port,
+                                    useHttps = activeRouter?.supportsHttps == true
+                                )
+                            },
+                            onOpenAdminPortal = { target ->
+                                navController.navigate(RouterAdminPortalRoute(initialUrl = target ?: snapshot.gatewayIp))
+                            }
                         )
                     }
                     composable<DiagnosticsRoute> {
@@ -333,10 +399,19 @@ fun UniversalMasterWifiRoot(
                             onSessionTimeoutChange = { mainViewModel.setSessionTimeoutMinutes(it) },
                             onStrictHttpsChange = { mainViewModel.setStrictHttpsOnly(it) },
                             onAutoVerifyChange = { mainViewModel.setAutoVerifyAfterWrite(it) },
-                            onReplayOnboarding = {
-                                mainViewModel.resetOnboarding()
-                                navController.navigate(OnboardingRoute)
-                            }
+                            onReplayOnboarding = onReplayOnboarding
+                        )
+                    }
+                    composable<RouterAdminPortalRoute> { entry ->
+                        val route = entry.toRoute<RouterAdminPortalRoute>()
+                        RouterAdminPortalScreen(
+                            router = activeRouter,
+                            gatewayIp = snapshot.gatewayIp,
+                            initialUrlOverride = route.initialUrl,
+                            sessionState = sessionState,
+                            onLoadVaultCredentials = { routerViewModel.getActiveVaultCredentials() },
+                            onBack = { navController.popBackStack() },
+                            onOpenSecurityCenter = { navigateTopLevel(SecurityCenterRoute) }
                         )
                     }
                 }

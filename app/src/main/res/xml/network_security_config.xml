@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false">
+    <!-- Local router admin portals on RFC1918 LAN IPs commonly serve HTTP (port 80/8080);
+         in-app WebView enforces AdminPanelUrlValidator (LAN/router domains only) and OkHttp enforces TLS. -->
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

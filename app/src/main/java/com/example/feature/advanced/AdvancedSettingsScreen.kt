@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,7 +65,8 @@ fun AdvancedSettingsScreen(
     onBack: () -> Unit,
     onLoadAdvanced: () -> Unit,
     onApplyAdvanced: (AdvancedUpdateRequest) -> Unit,
-    onRebootRouter: () -> Unit
+    onRebootRouter: () -> Unit,
+    onOpenAdminPortal: (String?) -> Unit = {}
 ) {
     val supportsRead = RouterCapability.READ_ADVANCED in adapter.supportedReadOperations
     val supportsWrite = RouterCapability.WRITE_ADVANCED in adapter.supportedWriteOperations
@@ -161,10 +163,21 @@ fun AdvancedSettingsScreen(
                 if (!supportsWrite) {
                     item {
                         InfoNoticeBanner(
-                            title = "Adapter Capability Notice",
-                            message = "${adapter.displayName} does not support verified advanced configuration writes. Supported write adapters include OpenWrt (LuCI RPC), GL.iNet, and MikroTik RouterOS v7.",
+                            title = "Native API Read-Only for ${adapter.displayName}",
+                            message = "Direct JSON/REST writes are disabled for ${adapter.displayName}. Open the Router Web Admin Panel below to configure DHCP, DNS, LAN/WAN, port forwarding, and reboot directly.",
                             accent = StatusWarning
                         )
+                        Spacer(Modifier.size(8.dp))
+                        Button(
+                            onClick = { onOpenAdminPortal(router?.managementUrl ?: router?.gatewayIp) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("advanced_open_admin_portal")
+                        ) {
+                            Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Open Router Web Admin Panel")
+                        }
                     }
                 }
 

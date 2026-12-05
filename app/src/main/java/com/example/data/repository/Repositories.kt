@@ -132,6 +132,20 @@ class RouterManagementRepository(
         return outcome
     }
 
+    suspend fun savePortalCredentialsForWeb(credentials: RouterCredentials): RouterOperationOutcome<String> {
+        val timeout = preferencesRepository.preferencesFlow.first().sessionTimeoutMinutes
+        credentialVault.saveCredentials(credentials, timeout)
+        return RouterOperationOutcome(
+            status = OperationStatus.SUCCESS,
+            data = "vault_portal_ready",
+            message = "Credentials encrypted in Android Keystore for Admin Web Portal & HTTP Auth auto-fill.",
+            adapterId = credentials.routerId.substringAfterLast("_", "generic")
+        )
+    }
+
+    suspend fun getActiveVaultCredentials(): RouterCredentials? =
+        credentialVault.getActiveCredentials()
+
     suspend fun readWifiSettings(router: DetectedRouter?): RouterOperationOutcome<WifiSettingsState> {
         if (router == null) {
             return RouterOperationOutcome(OperationStatus.UNSUPPORTED_MODEL, message = "No router detected.", adapterId = "generic")

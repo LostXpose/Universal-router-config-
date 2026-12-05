@@ -71,6 +71,37 @@ class RouterManagementViewModel @Inject constructor(
         }
     }
 
+    fun savePortalCredentials(
+        router: DetectedRouter?,
+        gatewayIp: String,
+        username: String,
+        password: String,
+        port: Int,
+        useHttps: Boolean
+    ) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isBusy = true)
+            val routerId = router?.id ?: "${gatewayIp}_generic"
+            val creds = RouterCredentials(
+                routerId = routerId,
+                gatewayIp = gatewayIp.trim(),
+                username = username.trim(),
+                password = password,
+                useHttps = useHttps,
+                port = port
+            )
+            val outcome = repository.savePortalCredentialsForWeb(creds)
+            _uiState.value = _uiState.value.copy(
+                isBusy = false,
+                lastActionBanner = outcome.message,
+                lastActionStatus = outcome.status
+            )
+        }
+    }
+
+    suspend fun getActiveVaultCredentials(): RouterCredentials? =
+        repository.getActiveVaultCredentials()
+
     fun lockSession() {
         viewModelScope.launch {
             credentialVault.lockSession()

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SignalWifi4Bar
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -93,7 +94,8 @@ fun DashboardScreen(
     onOpenMeshManagement: () -> Unit,
     onOpenSecurityCenter: () -> Unit,
     onOpenDiagnostics: () -> Unit,
-    onOpenAppSettings: () -> Unit
+    onOpenAppSettings: () -> Unit,
+    onOpenAdminPortal: () -> Unit = {}
 ) {
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -120,7 +122,8 @@ fun DashboardScreen(
                     onRefresh = onRefresh,
                     onOpenDiscovery = onOpenDiscovery,
                     onOpenRouterDetails = onOpenRouterDetails,
-                    onOpenAppSettings = onOpenAppSettings
+                    onOpenAppSettings = onOpenAppSettings,
+                    onOpenAdminPortal = onOpenAdminPortal
                 )
             }
 
@@ -265,6 +268,7 @@ fun DashboardScreen(
 
             item {
                 val shortcuts = listOf(
+                    ShortcutSpec("Admin Web Panel", "Configure any router", Icons.Rounded.AdminPanelSettings, "shortcut_admin_portal", onOpenAdminPortal),
                     ShortcutSpec("Router Details", "Capabilities & evidence", Icons.Rounded.Info, "shortcut_router_details", onOpenRouterDetails),
                     ShortcutSpec("Wi-Fi Config", "2.4 / 5 / 6 GHz & Guest", Icons.Rounded.Wifi, "shortcut_wifi", onOpenWifiManagement),
                     ShortcutSpec("Advanced", "DHCP, DNS, LAN/WAN, Reboot", Icons.Rounded.Tune, "shortcut_advanced", onOpenAdvancedSettings),
@@ -285,6 +289,9 @@ fun DashboardScreen(
                             row.forEach { item ->
                                 ShortcutCard(item, modifier = Modifier.weight(1f))
                             }
+                            repeat(cols - row.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -301,7 +308,8 @@ private fun DashboardHeroCard(
     onRefresh: () -> Unit,
     onOpenDiscovery: () -> Unit,
     onOpenRouterDetails: () -> Unit,
-    onOpenAppSettings: () -> Unit
+    onOpenAppSettings: () -> Unit,
+    onOpenAdminPortal: () -> Unit
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -403,6 +411,16 @@ private fun DashboardHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
+                        onClick = onOpenAdminPortal,
+                        modifier = Modifier
+                            .weight(1.15f)
+                            .testTag("dashboard_admin_portal_button")
+                    ) {
+                        Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text("Admin Panel")
+                    }
+                    FilledTonalButton(
                         onClick = onOpenDiscovery,
                         modifier = Modifier
                             .weight(1f)
@@ -412,15 +430,15 @@ private fun DashboardHeroCard(
                         Spacer(Modifier.size(6.dp))
                         Text("Discover")
                     }
-                    FilledTonalButton(
+                    IconButton(
                         onClick = onOpenRouterDetails,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("dashboard_router_details_button")
+                        modifier = Modifier.testTag("dashboard_router_details_button")
                     ) {
-                        Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text("Adapter Info")
+                        Icon(
+                            Icons.Rounded.Speed,
+                            contentDescription = "Router Adapter Details",
+                            tint = Color.White
+                        )
                     }
                 }
             }

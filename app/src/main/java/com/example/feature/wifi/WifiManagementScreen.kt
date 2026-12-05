@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,7 +67,8 @@ fun WifiManagementScreen(
     onBack: () -> Unit,
     onLoadWifi: () -> Unit,
     onApplyWifiUpdate: (WifiUpdateRequest) -> Unit,
-    onOpenSecurityCenter: () -> Unit
+    onOpenSecurityCenter: () -> Unit,
+    onOpenAdminPortal: (String?) -> Unit = {}
 ) {
     val supportsRead = RouterCapability.READ_WIFI in adapter.supportedReadOperations
     val supportsWrite = RouterCapability.WRITE_WIFI in adapter.supportedWriteOperations
@@ -171,10 +173,21 @@ fun WifiManagementScreen(
                 if (!supportsWrite) {
                     item {
                         InfoNoticeBanner(
-                            title = "Write Operations Unavailable for ${adapter.displayName}",
-                            message = "${adapter.documentationNotes} Wi-Fi configuration changes are safely disabled so no unverified writes are sent.",
+                            title = "Native API Read-Only for ${adapter.displayName}",
+                            message = "${adapter.documentationNotes} Use the built-in Web Admin Panel below to configure SSID, password, guest Wi-Fi, and channels directly on this router.",
                             accent = StatusWarning
                         )
+                        Spacer(Modifier.size(8.dp))
+                        Button(
+                            onClick = { onOpenAdminPortal(router?.managementUrl ?: router?.gatewayIp) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("wifi_open_admin_portal")
+                        ) {
+                            Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Configure via Router Admin Panel")
+                        }
                     }
                 }
 

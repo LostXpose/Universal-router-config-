@@ -64,7 +64,7 @@ class LocalDiscoveryEngine(
             val timeoutMs = (timeoutSeconds.coerceIn(2, 15)) * 1000L
 
             val result = withTimeoutOrNull(timeoutMs) {
-                val (serverBanner, authHeader, htmlTitle, supportsHttps) = probeGatewayHttp(gatewayIp)
+                val httpProbe = probeGatewayHttp(gatewayIp)
                 val ssdpLocations = discoverSsdpLocations(timeoutMs = 1800)
                 val upnpInfo = fetchUpnpRootDevice(ssdpLocations.firstOrNull { it.contains(gatewayIp) } ?: ssdpLocations.firstOrNull())
                 val mdnsServices = discoverMdnsServices(timeoutMs = 1500)
@@ -77,16 +77,17 @@ class LocalDiscoveryEngine(
                 val signals = RouterFingerprintSignals(
                     gatewayIp = gatewayIp,
                     gatewayMac = snapshot.gatewayMac,
-                    serverBanner = serverBanner,
-                    wwwAuthenticateHeader = authHeader,
-                    htmlTitle = htmlTitle,
+                    serverBanner = httpProbe.serverBanner,
+                    wwwAuthenticateHeader = httpProbe.wwwAuthHeader,
+                    htmlTitle = httpProbe.htmlTitle,
                     upnpFriendlyName = upnpInfo?.friendlyName,
                     upnpManufacturer = upnpInfo?.manufacturer,
                     upnpModelName = upnpInfo?.modelName,
                     upnpModelNumber = upnpInfo?.modelNumber,
                     upnpModelDescription = upnpInfo?.modelDescription,
                     mdnsServiceNames = mdnsServices,
-                    supportsHttps = supportsHttps
+                    supportsHttps = httpProbe.supportsHttps,
+                    preferredManagementUrl = httpProbe.preferredManagementUrl
                 )
 
                 val router = RouterClassifier.classify(signals)
@@ -124,7 +125,8 @@ class LocalDiscoveryEngine(
         val serverBanner: String? = null,
         val wwwAuthHeader: String? = null,
         val htmlTitle: String? = null,
-        val supportsHttps: Boolean = false
+        val supportsHttps: Boolean = false,
+        val preferredManagementUrl: String? = null
     )
 
     private fun probeGatewayHttp(gatewayIp: String): GatewayHttpProbe {
@@ -132,10 +134,11 @@ class LocalDiscoveryEngine(
         var serverHeader: String? = null
         var wwwAuth: String? = null
         var title: String? = null
+        var preferredUrl: String? = null
 
-        // First verify TCP 443 reachability before strict HTTPS request
         val httpsOpen = isTcpPortOpen(gatewayIp, 443, 1200)
         if (httpsOpen) {
+            preferredUrl = "https://$gatewayIp"
             runCatching {
                 val request = Request.Builder()
                     .url("https://$gatewayIp/")
@@ -152,12 +155,68 @@ class LocalDiscoveryEngine(
                 SecureLogger.d("LocalDiscovery", "HTTPS probe failed TLS verification or timed out on $gatewayIp: ${it.javaClass.simpleName}")
             }
         }
+
+        // Probe local LAN HTTP port 80 / 8080 (read-only banner peek, no credentials sent)
+        if (serverHeader == null && com.example.core.router.portal.AdminPanelUrlValidator.isLocalRouterHost(gatewayIp)) {
+            val httpPorts = listOf(80, 8080)
+            for (port in httpPorts) {
+                if (isTcpPortOpen(gatewayIp, port, 1000)) {
+                    val peek = peekLocalHttpBanner(gatewayIp, port)
+                    if (preferredUrl == null || !supportsHttps) {
+                        preferredUrl = if (port == 80) "http://$gatewayIp" else "http://$gatewayIp:$port"
+                    }
+                    if (peek != null) {
+                        serverHeader = peek.serverBanner ?: serverHeader
+                        wwwAuth = peek.wwwAuthHeader ?: wwwAuth
+                        title = peek.htmlTitle ?: title
+                    }
+                    break
+                }
+            }
+            if (preferredUrl == null && isTcpPortOpen(gatewayIp, 8443, 900)) {
+                preferredUrl = "https://$gatewayIp:8443"
+                supportsHttps = true
+            }
+        }
+
         return GatewayHttpProbe(
             serverBanner = serverHeader,
             wwwAuthHeader = wwwAuth,
             htmlTitle = title,
-            supportsHttps = supportsHttps
+            supportsHttps = supportsHttps,
+            preferredManagementUrl = preferredUrl ?: "http://$gatewayIp"
         )
+    }
+
+    private fun peekLocalHttpBanner(host: String, port: Int): GatewayHttpProbe? {
+        return runCatching {
+            Socket().use { socket ->
+                socket.soTimeout = 1200
+                socket.connect(InetSocketAddress(host, port), 1000)
+                val out = socket.getOutputStream()
+                val req = "GET / HTTP/1.0\r\nHost: $host\r\nConnection: close\r\n\r\n"
+                out.write(req.toByteArray(Charsets.US_ASCII))
+                out.flush()
+                val buffer = ByteArray(4096)
+                val readCount = socket.getInputStream().read(buffer)
+                if (readCount <= 0) return null
+                val raw = String(buffer, 0, readCount, Charsets.UTF_8)
+                val headerBlock = raw.substringBefore("\r\n\r\n")
+                val server = headerBlock.lines()
+                    .firstOrNull { it.startsWith("Server:", ignoreCase = true) }
+                    ?.substringAfter(":")?.trim()
+                val wwwAuth = headerBlock.lines()
+                    .firstOrNull { it.startsWith("WWW-Authenticate:", ignoreCase = true) }
+                    ?.substringAfter(":")?.trim()
+                val title = extractHtmlTitle(raw)
+                GatewayHttpProbe(
+                    serverBanner = server,
+                    wwwAuthHeader = wwwAuth,
+                    htmlTitle = title,
+                    supportsHttps = false
+                )
+            }
+        }.getOrNull()
     }
 
     private fun isTcpPortOpen(host: String, port: Int, timeoutMs: Int): Boolean {

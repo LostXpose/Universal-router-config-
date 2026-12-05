@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,7 +62,9 @@ fun SecurityCenterScreen(
     hasWifiPermission: Boolean,
     onAuthenticate: (gatewayIp: String, username: String, password: String, port: Int) -> Unit,
     onLockSession: () -> Unit,
-    onClearCredentials: () -> Unit
+    onClearCredentials: () -> Unit,
+    onSavePortalCredentials: (gatewayIp: String, username: String, password: String, port: Int) -> Unit = { _, _, _, _ -> },
+    onOpenAdminPortal: (String?) -> Unit = {}
 ) {
     var gatewayInput by remember(gatewayIp) { mutableStateOf(gatewayIp.orEmpty()) }
     var usernameInput by remember { mutableStateOf("root") }
@@ -220,7 +223,34 @@ fun SecurityCenterScreen(
                         ) {
                             Icon(Icons.Rounded.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(6.dp))
-                            Text("Verify & Unlock Router Session")
+                            Text("Verify API & Unlock Session")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                val port = portInput.toIntOrNull()?.coerceIn(1, 65535) ?: 80
+                                onSavePortalCredentials(gatewayInput, usernameInput, passwordInput, port)
+                                passwordInput = ""
+                            },
+                            enabled = gatewayInput.isNotBlank() && passwordInput.isNotBlank() && !uiState.isBusy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("security_save_portal_vault_button")
+                        ) {
+                            Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Save in Vault for Web Admin Panel")
+                        }
+
+                        OutlinedButton(
+                            onClick = { onOpenAdminPortal(router?.managementUrl ?: gatewayInput.takeIf { it.isNotBlank() }) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("security_open_admin_portal_button")
+                        ) {
+                            Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Open Router Web Admin Panel")
                         }
 
                         Row(

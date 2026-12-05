@@ -37,3 +37,6 @@ data object DiagnosticsRoute
 
 @Serializable
 data object AppSettingsRoute
+
+@Serializable
+data class RouterAdminPortalRoute(val initialUrl: String? = null)

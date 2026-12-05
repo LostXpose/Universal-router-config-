@@ -17,7 +17,8 @@ data class RouterFingerprintSignals(
     val upnpModelNumber: String? = null,
     val upnpModelDescription: String? = null,
     val mdnsServiceNames: List<String> = emptyList(),
-    val supportsHttps: Boolean = false
+    val supportsHttps: Boolean = false,
+    val preferredManagementUrl: String? = null
 )
 
 /**
@@ -136,7 +137,7 @@ object RouterClassifier {
         val resolvedBrand = matchedSig?.brand ?: ouiVendor?.takeUnless { it.startsWith("Locally Administered") }
         val resolvedAdapterId = matchedSig?.adapterId ?: "generic"
         val gw = signals.gatewayIp
-        val mgmtUrl = gw?.let { if (signals.supportsHttps) "https://$it" else "http://$it" }
+        val mgmtUrl = signals.preferredManagementUrl ?: gw?.let { if (signals.supportsHttps) "https://$it" else "http://$it" }
 
         return DetectedRouter(
             id = "${gw ?: "unknown"}_${resolvedAdapterId}",
